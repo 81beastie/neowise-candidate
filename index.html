@@ -8,7 +8,7 @@
     body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
     textarea { box-sizing: border-box; display: block; width: 100%; margin: .5rem 0; padding: .5rem; font: inherit; }
     button { padding: .4rem .8rem; font: inherit; }
-    pre { white-space: pre-wrap; }
+    #result h2 { font-size: 1.1rem; margin: 1rem 0 .25rem; }
   </style>
 </head>
 <body>
@@ -18,18 +18,44 @@
     <textarea id="message" rows="4"></textarea>
     <button type="submit">Разобрать заявку</button>
   </form>
-  <pre id="result" aria-live="polite"></pre>
+  <section id="result" aria-live="polite"></section>
   <script type="module">
+    import { triageView } from "./triage-view.mjs";
+
     const form = document.querySelector("form");
     const result = document.querySelector("#result");
+
+    function render(view) {
+      result.replaceChildren();
+      if (view.notice) {
+        const notice = document.createElement("p");
+        notice.textContent = view.notice;
+        result.append(notice);
+      }
+      if (view.topicLabel) {
+        const topic = document.createElement("h2");
+        topic.textContent = `Тема: ${view.topicLabel}`;
+        result.append(topic);
+      }
+      if (view.draft) {
+        const draft = document.createElement("p");
+        draft.textContent = view.draft;
+        result.append(draft);
+      }
+    }
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const reply = await fetch("/api/triage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: document.querySelector("#message").value }),
-      });
-      result.textContent = JSON.stringify(await reply.json(), null, 2);
+      try {
+        const reply = await fetch("/api/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: document.querySelector("#message").value }),
+        });
+        render(triageView(reply.status, await reply.json()));
+      } catch {
+        render({ topicLabel: "", draft: "", notice: "Сервер недоступен. Попробуйте ещё раз." });
+      }
     });
   </script>
 </body>
